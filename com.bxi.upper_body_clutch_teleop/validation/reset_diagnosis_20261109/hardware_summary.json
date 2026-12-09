@@ -1,0 +1,29 @@
+{
+  "counts": {
+    "state": 1044,
+    "command": 6098,
+    "feedback": 12739,
+    "reference": 0,
+    "log": 1
+  },
+  "states": [
+    {
+      "t": 2534.021125728,
+      "state": "com.bxi.basic_actions/zero_torque"
+    },
+    {
+      "t": 2543.622278014,
+      "state": "com.bxi.basic_actions/pd_brake"
+    },
+    {
+      "t": 2554.523911744,
+      "state": "com.bxi.basic_actions/normal"
+    },
+    {
+      "t": 2565.33831502,
+      "state": "com.bxi.upper_body_clutch_teleop/upper_body_clutch_teleop"
+    }
+  ],
+  "reset_logs": [],
+  "resets": []
+}

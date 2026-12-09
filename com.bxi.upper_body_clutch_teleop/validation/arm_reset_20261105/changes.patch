@@ -1,0 +1,646 @@
+--- a/arm_pose.py
++++ b/arm_pose.py
+@@ -26,6 +26,9 @@
+ DEFAULT_CONFIG = ROOT / "arm_poses.yaml"
+ RESET_FRAME_ID = "pico_clutch/arm_pose_reset"
+ FEEDBACK_TIMEOUT_S = 0.2
++RESET_VELOCITY_TIMEOUT_S = 0.06
++# Conservative trajectory bound, not a claimed manufacturer acceleration rating.
++RESET_ACCELERATION_LIMIT_RAD_S2 = 2.0
+ 
+ 
+ class _UniqueLoader(yaml.SafeLoader):
+@@ -142,21 +145,38 @@
+ 
+ 
+ class ResetTrajectory:
+-    """Joint interpolation with zero endpoint velocity."""
++    """Fixed-duration quintic with zero endpoint velocity and acceleration."""
+ 
+     def __init__(self, start, target: PoseTarget, started_at: float,
+                  velocity_limit: np.ndarray) -> None:
+         self.start = joint_positions(ARM_JOINTS, start)
+         self.target = target
+         self.started_at = started_at
+-        peak_speed = 1.5 * np.abs(target.positions - self.start) / target.duration
++        if not math.isfinite(started_at) or not math.isfinite(target.duration) or target.duration <= 0:
++            raise ValueError("reset timing must be finite with positive duration")
++        limits = np.asarray(velocity_limit)
++        if limits.shape != (14,) or not np.isfinite(limits).all() or np.any(limits <= 0):
++            raise ValueError("reset speed limits must be 14 positive finite values")
++        distance = np.abs(target.positions - self.start)
++        peak_speed = 1.875 * distance / target.duration
+         if np.any(peak_speed > velocity_limit):
+             raise ValueError("reset_duration_s is too short for the configured joint speed limit")
++        peak_acceleration = (10.0 / math.sqrt(3.0)) * distance / target.duration**2
++        if np.any(peak_acceleration > RESET_ACCELERATION_LIMIT_RAD_S2):
++            raise ValueError("reset_duration_s is too short for the reset acceleration limit")
+ 
+     def sample(self, now: float) -> tuple[np.ndarray, bool]:
++        position, _, complete = self.sample_with_velocity(now)
++        return position, complete
++
++    def sample_with_velocity(self, now: float) -> tuple[np.ndarray, np.ndarray, bool]:
++        if not math.isfinite(now):
++            raise ValueError("reset sample time must be finite")
+         u = float(np.clip((now - self.started_at) / self.target.duration, 0.0, 1.0))
+-        blend = u * u * (3.0 - 2.0 * u)
+-        return self.start + blend * (self.target.positions - self.start), u >= 1.0
++        blend = u**3 * (10.0 - 15.0*u + 6.0*u*u)
++        delta = self.target.positions - self.start
++        velocity = delta * (30.0*u*u*(1.0-u)**2 / self.target.duration)
++        return self.start + blend * delta, velocity, u >= 1.0
+ 
+ 
+ def capture_pose(topic: str, timeout: float) -> tuple[list[str], list[float]]:
+--- a/arm_bridge.py
++++ b/arm_bridge.py
+@@ -299,6 +299,7 @@
+         self._maximum_reference_step = self._solver.maximum_joint_step
+         self._last_published_arm_positions: np.ndarray | None = None
+         self._reset_trajectory: ResetTrajectory | None = None
++        self._reset_command_velocity = np.zeros(14, dtype=np.float64)
+         self._reset_command_mode = False
+         self._reset_requested = False
+         self._reset_token: tuple[int, int] | None = None
+@@ -649,6 +650,7 @@
+             self.get_logger().warning(f"双臂复位未执行：{exc}")
+             return
+         self._reset_trajectory = trajectory
++        self._reset_command_velocity = np.zeros(14, dtype=np.float64)
+         self._reset_command_mode = True
+         self._reset_arrival_pending = False
+         self._reset_settled_at = None
+@@ -675,7 +677,7 @@
+             self._rebase_reset_hold()
+             self.get_logger().warning("双臂复位中止：机器人反馈过期，保持最后目标")
+         else:
+-            command, complete = trajectory.sample(now)
++            command, velocity, complete = trajectory.sample_with_velocity(now)
+             if np.max(np.abs(command - self._last_published_arm_positions)) > (
+                 self._maximum_reference_step + 1e-6
+             ):
+@@ -686,6 +688,7 @@
+                 self._mark_reference_live()
+                 return True
+             self._last_published_arm_positions = command.astype(np.float32)
++            self._reset_command_velocity = velocity
+             if complete:
+                 self._reset_trajectory = None
+                 self._rebase_reset_hold()
+@@ -723,6 +726,9 @@
+         message.header.stamp = self.get_clock().now().to_msg()
+         if self._reset_command_mode:
+             message.header.frame_id = RESET_FRAME_ID
++            # Completion, feedback loss and step-limit abort all clear trajectory.
++            message.velocity = (self._reset_command_velocity.tolist()
++                                if self._reset_trajectory is not None else [0.0] * 14)
+         message.name = names
+         message.position = commands
+         self._command_publisher.publish(message)
+--- a/state.py
++++ b/state.py
+@@ -30,7 +30,7 @@
+ 
+ from .gravity import ARM_EFFORT_LIMITS, ARM_JOINTS, ArmGravityModel
+ from .gripper_session import GripperSession
+-from .arm_pose import RESET_FRAME_ID
++from .arm_pose import RESET_FRAME_ID, RESET_VELOCITY_TIMEOUT_S, joint_limits
+ 
+ if TYPE_CHECKING:
+     from bxi_example_py_elf3.framework.mod_api import RobotControlContext
+@@ -139,6 +139,10 @@
+ 
+         self._reference_lock = Lock()
+         self._reference_arm = np.zeros(14, dtype=np.float32)
++        self._reference_arm_velocity = np.zeros(14, dtype=np.float32)
++        self._reference_velocity_snapshot = np.zeros(14, dtype=np.float32)
++        self._reference_velocity_valid_until = -math.inf
++        self._reference_velocity_limit = joint_limits()[2]
+         self._reference_received_at: float | None = None
+         self._reset_reference_pending = False
+         self._head_received_at: float | None = None
+@@ -256,9 +260,29 @@
+                 self.logger.warning("忽略包含非有限值的PICO解算结果")
+                 self._invalid_reference_warned = True
+             return
++        velocity = np.zeros(14, dtype=np.float32)
++        velocity_valid_until = -math.inf
++        now = time.monotonic()
++        if message.header.frame_id == RESET_FRAME_ID and message.velocity:
++            if len(message.velocity) != len(message.name):
++                return
++            velocities = dict(zip(message.name, message.velocity))
++            velocity[:] = [velocities[name] for name in ARM_JOINTS]
++            if (not np.isfinite(velocity).all()
++                    or np.any(np.abs(velocity) > self._reference_velocity_limit)):
++                return
++            stamp = message.header.stamp
++            age = (self._ros_clock.now().nanoseconds
++                   - (stamp.sec*1_000_000_000 + stamp.nanosec)) / 1e9
++            if 0.0 <= age < RESET_VELOCITY_TIMEOUT_S:
++                velocity_valid_until = now + RESET_VELOCITY_TIMEOUT_S - age
++            else:
++                velocity.fill(0.0)
+         with self._reference_lock:
+             np.copyto(self._reference_arm, arm)
+-            self._reference_received_at = time.monotonic()
++            np.copyto(self._reference_arm_velocity, velocity)
++            self._reference_velocity_valid_until = velocity_valid_until
++            self._reference_received_at = now
+             if message.header.frame_id == RESET_FRAME_ID:
+                 self._reset_reference_pending = True
+         self._invalid_reference_warned = False
+@@ -315,6 +339,9 @@
+         self._arm_engaged.fill(False)
+         with self._reference_lock:
+             self._reset_reference_pending = False
++            self._reference_arm_velocity.fill(0.0)
++            self._reference_velocity_snapshot.fill(0.0)
++            self._reference_velocity_valid_until = -math.inf
+             self._head_received_at = None
+         self._head_armed = False
+         if self._params.head_control_enabled:
+@@ -387,6 +414,10 @@
+     def _read_reference(self) -> tuple[bool, bool, bool]:
+         with self._reference_lock:
+             np.copyto(self._reference_snapshot, self._reference_arm)
++            if time.monotonic() < self._reference_velocity_valid_until:
++                np.copyto(self._reference_velocity_snapshot, self._reference_arm_velocity)
++            else:
++                self._reference_velocity_snapshot.fill(0.0)
+             self._grip_snapshot[0] = self._left_grip
+             self._grip_snapshot[1] = self._right_grip
+             received_at = self._reference_received_at
+@@ -532,6 +563,7 @@
+         self._update_arm_target()
+         frame = self._composer.compose()
+         frame.vel.fill(0.0)
++        frame.vel[self._output_arm_indices] = self._reference_velocity_snapshot
+         frame.torque.fill(0.0)
+         frame.torque[self._output_arm_indices] = self._arm_torques
+         return frame
+--- a/arm_poses.yaml
++++ b/arm_poses.yaml
+@@ -1,5 +1,5 @@
+ pose_id: 3
+-reset_duration_s: 4.0
++reset_duration_s: 6.0
+ poses:
+   1:
+     joints:
+--- a/README.md
++++ b/README.md
+@@ -53,7 +53,7 @@
+ 
+ ```yaml
+ pose_id: 1
+-reset_duration_s: 4.0
++reset_duration_s: 6.0
+ poses:
+   1:
+     joints: # 下方14个关节名及弧度值由脚本填入
+@@ -69,12 +69,17 @@
+ 以及参与其他面键组合的 X 均不触发。`ABXY` 校准和握键/扳机功能保留。
+ 复位期间再次按 X 会被忽略，既不取消也不排队。
+ 
+-双臂从最近接收的最终关节指令沿三次平滑曲线移动，在指定时长到达目标指令，
++双臂从最近接收的最终关节指令沿五次曲线（`10u³−15u⁴+6u⁵`）移动，
++起止速度和加速度为零，并发送该曲线的解析速度参考，在指定时长到达目标指令，
+ 不混入站立策略的双臂静止目标。实际到位另外依据位置误差不超过0.03rad、
+ 速度不超过0.05rad/s并持续0.2秒确认，轨迹结束不等于实测已到位。
+ 复位后保持目标；松开再握对应 grip 后恢复该侧遥操，离合锚点和关节参考同步更新。
+ 反馈超过0.2秒未更新或控制周期延迟导致单步目标超过现有限幅时，中止轨迹并保持
+ 最后已发目标，不在恢复后追赶旧轨迹。固定时长不因限速自动延长。
++峰值速度按 `1.875×位移/时长` 检查；峰值加速度不得超过 2 rad/s²，
++这是本模块的保守轨迹约束，不是厂家标称加速度。超限时拒绝本次复位。
++当前配置为6秒；同样位移下，五次曲线的峰值速度高于三次曲线，
++不要仅替换曲线而沿用三次曲线的限速系数。
+ 最终指令默认订阅 `/hardware/actuators_cmds`，仿真使用其他话题时可通过桥的
+ `--final-command-topic` 参数指定；复位要求指令和实测反馈均新鲜。
+ 
+@@ -82,6 +87,34 @@
+ `pico_clutch/head_stick`（`sensor_msgs/Joy`）判断时效，双臂复位不影响头部目标。
+ 内部 `JointState.header.frame_id` 的
+ `pico_clutch/arm_pose_reset` 标记使状态层直接使用复位轨迹；它不是 TF 空间坐标系。
++复位期间 `JointState.velocity` 随位置参考按关节名称进入最终电机指令。
++正常遥操和保持阶段的速度参考为零；旧版仅含位置的消息也按零速度处理。
++速度参考按源时间戳和接收后的 monotonic 时间计算有效期，超过60 ms归零，
++不外推位置。复位完成、反馈丢失或步长超限时立即发送零速度保持。
++本次同时修改了主控进程内的 `state.py`，需要在机器人处于可安全重启的状态下
++重启控制程序、再进入本 Mod；只退出再进入遥操不能保证主控重新导入代码。
++
++2026-11-05 的离线验证使用本机 ELF3 MuJoCo 模型、原有 PD 增益和重力补偿，
++固定躯干及非双臂关节，以50 Hz位置/速度参考和500 Hz模拟电机PD运行。
++对比三次/五次、零速度/轨迹速度、4/5/6秒，加入0/0.2/0.6 Nm未标定干摩擦，
++以及双50 Hz周期相位差和±6 ms发送抖动。姿态包含保存姿态、随机偏移和一次录包起点。
++结果、输入、曲线与原文件备份位于 `validation/arm_reset_20261105/`。
++跟踪误差、加速度指标统计0.1秒至轨迹结束，排除初始化瞬态；
++末端误差取结束后1.5至2秒，速度峰值、力矩和限位检查覆盖全程。
++该验证关闭接触、初始速度设为零，不覆盖碰撞、行走平衡、真机电机参数或实际负载；
++仿真结果不能作为真机已消除卡顿的证明。真机仍需现场按X并核对完整录包。
++
++复现仿真（不启动ROS节点、不发送真机指令）：
++
++```bash
++OPENBLAS_NUM_THREADS=1 /usr/bin/python3 -B mods/com.bxi.upper_body_clutch_teleop/tools/simulate_arm_reset.py \
++  --output /tmp/arm_reset_validation \
++  --recorded-start mods/com.bxi.upper_body_clutch_teleop/validation/arm_reset_20261105/recorded_start.json \
++  --include-deployed
++```
++
++轨迹参考 [Franka 官方五次轨迹示例](https://github.com/frankarobotics/libfranka/blob/main/pylibfranka/examples/joint_impedance_example.py)，
++仿真使用 [MuJoCo 官方 Python API](https://mujoco.readthedocs.io/en/stable/python.html)。
+ 
+ YAML 依赖见 `requirements-arm-pose.txt`，IK 独立 Python 环境也需安装。
+ 当前环境已离线复用本机 `/usr/local/lib/python3.10/dist-packages` 的 PyYAML 6.0.2。
+--- a/tests/test_arm_pose.py
++++ b/tests/test_arm_pose.py
+@@ -100,8 +100,7 @@
+     assert done
+     np.testing.assert_array_equal(q, target.positions)
+     np.testing.assert_array_equal(trajectory.sample(20)[0], target.positions)
+-    # The early motion is visible while the endpoint velocity remains zero.
+-    np.testing.assert_allclose(trajectory.sample(10.15)[0], target.positions * 0.00725)
++    np.testing.assert_allclose(trajectory.sample(10.15)[0], target.positions * 0.001158125)
+     assert np.max(trajectory.sample(10.001)[0]) < 1e-7
+     assert np.max(target.positions - trajectory.sample(12.999)[0]) < 1e-7
+ 
+@@ -112,21 +111,44 @@
+                         0, np.ones(14))
+ 
+ 
+-def test_cubic_trajectory_checks_its_peak_joint_speed():
++def test_quintic_trajectory_checks_its_peak_joint_speed():
+     target = PoseTarget(1, 3.0, np.ones(14) * 0.2)
+-    ResetTrajectory(np.zeros(14), target, 0, np.ones(14) * 0.101)
++    ResetTrajectory(np.zeros(14), target, 0, np.ones(14) * 0.126)
+     with pytest.raises(ValueError, match="too short"):
+-        ResetTrajectory(np.zeros(14), target, 0, np.ones(14) * 0.099)
++        ResetTrajectory(np.zeros(14), target, 0, np.ones(14) * 0.124)
+ 
+ 
+ def test_five_second_trajectory_starts_smoothly_and_reaches_target():
+     target = PoseTarget(1, 5.0, np.full(14, 0.2))
+     trajectory = ResetTrajectory(np.zeros(14), target, 10.0, np.ones(14))
+-    np.testing.assert_allclose(trajectory.sample(10.5)[0], target.positions * 0.028)
++    np.testing.assert_allclose(trajectory.sample(10.5)[0], target.positions * 0.00856)
+     assert not trajectory.sample(14.99)[1]
+     position, complete = trajectory.sample(15.0)
+     assert complete
+     np.testing.assert_allclose(position, target.positions)
++
++
++def test_trajectory_velocity_matches_position_derivative_and_stops_at_boundaries():
++    trajectory = ResetTrajectory(np.zeros(14), PoseTarget(1, 3., np.full(14,.2)),
++                                 10., np.ones(14))
++    for now in (10.1, 10.7, 11.5, 12.4, 12.9):
++        h = 1e-5
++        numerical = (trajectory.sample(now+h)[0]-trajectory.sample(now-h)[0])/(2*h)
++        np.testing.assert_allclose(trajectory.sample_with_velocity(now)[1], numerical, atol=1e-9)
++    for now in (9., 10., 13., 20.):
++        np.testing.assert_array_equal(trajectory.sample_with_velocity(now)[1], np.zeros(14))
++    # Endpoint acceleration tends to zero rather than jumping from rest.
++    h = 1e-5
++    for now in (10., 13.):
++        dv = (trajectory.sample_with_velocity(now+h)[1]
++              - trajectory.sample_with_velocity(now-h)[1])/(2*h)
++        assert np.max(np.abs(dv)) < 1e-5
++
++
++def test_reset_acceleration_limit_rejects_short_fast_motion():
++    with pytest.raises(ValueError, match="acceleration"):
++        ResetTrajectory(np.zeros(14), PoseTarget(1, .5, np.full(14,.2)),
++                        0., np.ones(14)*6.)
+ 
+ 
+ def test_x_is_release_triggered_and_held_startup_or_long_press_is_ignored():
+--- a/tests/test_arm_pose_reset.py
++++ b/tests/test_arm_pose_reset.py
+@@ -301,6 +301,8 @@
+     monkeypatch.setattr(module.time, "monotonic", lambda: 100.)
+     state = SimpleNamespace(
+         _reference_lock=Lock(), _reference_arm=np.zeros(14),
++        _reference_arm_velocity=np.zeros(14), _reference_velocity_snapshot=np.zeros(14),
++        _reference_velocity_valid_until=-float("inf"),
+         _reference_snapshot=np.zeros(14),
+         _grip_snapshot=np.zeros(2), _left_grip=0., _right_grip=0.,
+         _grip_armed=np.zeros(2, dtype=bool), _arm_engaged=np.zeros(2, dtype=bool),
+--- a/tests/test_reset_velocity.py
++++ b/tests/test_reset_velocity.py
+@@ -0,0 +1,93 @@
++"""Reset velocity travels through the real bridge/state, with bounded lifetime."""
++from types import SimpleNamespace
++
++import numpy as np
++import pytest
++from builtin_interfaces.msg import Time
++from sensor_msgs.msg import JointState
++
++from arm_bridge import ArmIkBridgeNode
++from arm_pose import ARM_JOINTS, RESET_FRAME_ID
++from test_arm_pose_reset import bridge
++from test_head_control import control
++
++
++def message(now, velocity=None, tag=RESET_FRAME_ID):
++    result = JointState()
++    result.header.frame_id = tag
++    ns = round(now*1e9)
++    result.header.stamp = Time(sec=ns//10**9, nanosec=ns%10**9)
++    result.name = list(reversed(ARM_JOINTS))
++    result.position = np.linspace(-.2,.2,14)[::-1].tolist()
++    result.velocity = np.linspace(-.1,.1,14)[::-1].tolist() if velocity is None else velocity
++    return result
++
++
++def test_named_velocity_reaches_only_arm_motor_slots_and_expires(control):
++    module, state, ctx, now, _ = control
++    state._reference_callback(message(now[0]))
++    frame = state.get_entry_frame(ctx)
++    indices = state._output_arm_indices
++    np.testing.assert_allclose(frame.vel[indices], np.linspace(-.1,.1,14))
++    np.testing.assert_array_equal(np.delete(frame.vel,indices), 0.)
++    position = frame.qpos.copy()
++    now[0] += .061
++    frame = state.get_entry_frame(ctx)
++    np.testing.assert_array_equal(frame.vel, 0.)
++    np.testing.assert_array_equal(frame.qpos, position)
++
++
++@pytest.mark.parametrize("age", [.061, .5, -.01])
++def test_delayed_or_future_stamped_velocity_is_never_applied(control, age):
++    _, state, ctx, now, _ = control
++    state._reference_callback(message(now[0]-age))
++    np.testing.assert_array_equal(state.get_entry_frame(ctx).vel, 0.)
++
++
++def test_transit_delay_counts_toward_velocity_expiry(control):
++    _, state, ctx, now, _ = control
++    state._reference_callback(message(now[0]-.04))
++    assert np.any(state.get_entry_frame(ctx).vel)
++    now[0] += .021
++    np.testing.assert_array_equal(state.get_entry_frame(ctx).vel, 0.)
++
++
++@pytest.mark.parametrize("velocity", [[.1]*13, [float('nan')]*14, [100.]*14])
++def test_malformed_reset_velocity_does_not_replace_reference(control, velocity):
++    _, state, ctx, now, _ = control
++    old = state._reference_arm.copy()
++    state._reference_callback(message(now[0],velocity))
++    np.testing.assert_array_equal(state._reference_arm,old)
++    np.testing.assert_array_equal(state.get_entry_frame(ctx).vel,0.)
++
++
++@pytest.mark.parametrize("tag,velocity", [("",[.1]*14), (RESET_FRAME_ID,[]), (RESET_FRAME_ID,[0.]*14)])
++def test_normal_teleop_legacy_position_and_hold_clear_velocity(control, tag, velocity):
++    _, state, ctx, now, _ = control
++    state._reference_callback(message(now[0]))
++    assert np.any(state.get_entry_frame(ctx).vel)
++    state._reference_callback(message(now[0],velocity,tag))
++    np.testing.assert_array_equal(state.get_entry_frame(ctx).vel,0.)
++
++
++@pytest.mark.parametrize("stop", ["complete", "feedback_loss", "step_limit"])
++def test_bridge_clears_velocity_on_every_reset_exit(bridge, stop):
++    bridge.get_clock = lambda: SimpleNamespace(now=lambda: SimpleNamespace(to_msg=lambda: Time(sec=101)))
++    bridge._start_reset(100.)
++    bridge._reset_feedback_at = 101.
++    bridge._tick_reset(101.,{})
++    ArmIkBridgeNode._publish_joint_reference(bridge,bridge._last_published_arm_positions,{})
++    assert np.any(bridge._command_publisher.publish.call_args.args[0].velocity)
++    if stop == "complete":
++        bridge._maximum_reference_step = 1.
++        bridge._reset_feedback_at = 103.
++        bridge._tick_reset(103.,{})
++    elif stop == "feedback_loss":
++        bridge._tick_reset(101.3,{})
++    else:
++        bridge._maximum_reference_step = 1e-8
++        bridge._reset_feedback_at = 101.1
++        bridge._tick_reset(101.1,{})
++    assert bridge._reset_trajectory is None
++    ArmIkBridgeNode._publish_joint_reference(bridge,bridge._last_published_arm_positions,{})
++    np.testing.assert_array_equal(bridge._command_publisher.publish.call_args.args[0].velocity,0.)
+--- a/tools/simulate_arm_reset.py
++++ b/tools/simulate_arm_reset.py
+@@ -0,0 +1,219 @@
++#!/usr/bin/env python3
++"""Offline MuJoCo reset comparison. No ROS nodes, sockets or motor publishing.
++
++Use the deployed ELF3 inertias/actuators and teleop gravity code. Fix the torso
++and non-arm joints in memory, disable contacts, and hold references at 50 Hz.
++Injected friction is a sensitivity sweep, NOT identified hardware friction.
++"""
++import argparse
++import ast
++import hashlib
++import json
++from pathlib import Path
++import sys
++import xml.etree.ElementTree as ET
++
++import mujoco
++import numpy as np
++
++ROOT = Path(__file__).resolve().parents[1]
++WORKSPACE = ROOT.parents[1]
++sys.path.insert(0, str(ROOT))
++from arm_pose import ARM_JOINTS, PoseTarget, ResetTrajectory, joint_limits, load_target, read_config
++from gravity import ARM_EFFORT_LIMITS, ArmGravityModel
++
++MODEL = WORKSPACE / "bxi_rl_controller_ros2_example/share/bxi_example_py_elf3/data/mujoco_simulation/elf3.xml"
++PARAMS = WORKSPACE / "bxi_rl_controller_ros2_example/lib/python3.10/site-packages/bxi_example_py_elf3/policies/joints.py"
++
++
++def load_model(friction):
++    tree = ET.parse(MODEL)
++    root = tree.getroot()
++    root.find("compiler").set("meshdir", str(MODEL.parent / "meshes"))
++    # Keep original arm masses, inertias, axes, gear ratios and torque limits.
++    for parent in root.iter():
++        for child in list(parent):
++            if child.tag == "include" or (
++                child.tag in ("joint", "motor") and child.get("name") not in ARM_JOINTS
++            ):
++                parent.remove(child)
++    model = mujoco.MjModel.from_xml_string(ET.tostring(root, encoding="unicode"))
++    model.opt.timestep = .002
++    model.opt.disableflags |= int(mujoco.mjtDisableBit.mjDSBL_CONTACT)
++    model.dof_frictionloss[:] = friction
++    return model
++
++
++def gains():
++    for node in ast.walk(ast.parse(PARAMS.read_text())):
++        if isinstance(node, ast.Assign) and any(
++            isinstance(t, ast.Name) and t.id == "ELF3_ISAAC_PARAMETERS" for t in node.targets
++        ):
++            rows = ast.literal_eval(node.value.args[1])
++            mapping = {row[0]: row for row in rows}
++            return tuple(np.array([mapping[n][i] for n in ARM_JOINTS]) for i in (2, 3))
++    raise ValueError("ELF3 joint gains not found")
++
++
++def sample(kind, start, goal, t, duration):
++    u = np.clip(t / duration, 0., 1.)
++    if kind.startswith("cubic"):
++        s, ds = u*u*(3-2*u), 6*u*(1-u)
++    else:
++        s, ds = u**3*(10-15*u+6*u*u), 30*u*u*(1-u)**2
++    q = start + (goal-start)*s
++    dq = (goal-start)*ds/duration if kind.endswith("velocity") else np.zeros(14)
++    return q, dq
++
++
++def simulate(model, kp, kd, start, measured, goal, duration, kind, timing):
++    data = mujoco.MjData(model)
++    jids = [model.joint(n).id for n in ARM_JOINTS]
++    qi, vi = model.jnt_qposadr[jids], model.jnt_dofadr[jids]
++    ai = [model.actuator(n).id for n in ARM_JOINTS]
++    data.qpos[qi] = measured
++    mujoco.mj_forward(model, data)
++    gravity = ArmGravityModel()
++    tau = np.zeros(14)
++    limit = np.tile(ARM_EFFORT_LIMITS, 2)*.8
++    trajectory = (ResetTrajectory(start, PoseTarget(0, duration, goal), 0., np.ones(14)*6)
++                  if kind == "deployed" else None)
++    # Separate bridge/control phase and deterministic +/-6 ms bridge jitter.
++    rng = np.random.default_rng(23)
++    bridge_times = np.arange(0., duration+2.1, .02)
++    if timing == "jitter":
++        bridge_times[1:] += rng.uniform(-.006, .006, len(bridge_times)-1)
++    next_control, bridge_index = 0., 0
++    qref, vref = start.copy(), np.zeros(14)
++    rows = []
++    for step in range(round((duration+2.)/model.opt.timestep)+1):
++        t = step*model.opt.timestep
++        if t + 1e-10 >= next_control:
++            # A 6 ms transport delay; newest available bridge sample wins.
++            while (bridge_index+1 < len(bridge_times)
++                   and bridge_times[bridge_index+1]+.006 <= t+1e-10):
++                bridge_index += 1
++            bt = bridge_times[bridge_index]
++            if kind == "deployed":
++                qref, vref, _ = trajectory.sample_with_velocity(bt)
++                expected = sample("quintic_velocity", start, goal, bt, duration)
++                np.testing.assert_allclose(qref, expected[0], atol=1e-12)
++                np.testing.assert_allclose(vref, expected[1], atol=1e-12)
++            else:
++                qref, vref = sample(kind, start, goal, bt, duration)
++            gravity.compute(data.qpos[qi], np.array([0., 0., -9.80665]), tau)
++            np.clip(tau, -limit, limit, out=tau)
++            next_control += .02
++        # Simulated motor PD runs at the physics rate, holding host references.
++        data.ctrl[ai] = kp*(qref-data.qpos[qi]) + kd*(vref-data.qvel[vi]) + tau
++        rows.append(np.r_[t, qref, vref, data.qpos[qi], data.qvel[vi], data.ctrl[ai]])
++        mujoco.mj_step(model, data)
++    trace = np.asarray(rows)
++    if not np.isfinite(trace).all():
++        raise ValueError("nonfinite simulation output")
++    t, qr, vr, q, v, torque = (trace[:,0], trace[:,1:15], trace[:,15:29],
++                               trace[:,29:43], trace[:,43:57], trace[:,57:71])
++    motion = (t >= .1) & (t <= duration)
++    acceleration = np.diff(v, axis=0)/model.opt.timestep
++    terminal = t >= duration+1.5
++    ctrl_limit = model.actuator_ctrlrange[ai, 1]
++    metrics = {
++        "tracking_rmse_rad": float(np.sqrt(np.mean((q[motion]-qr[motion])**2))),
++        "peak_velocity_rad_s": float(np.max(np.abs(v))),
++        "acceleration_rms_rad_s2": float(np.sqrt(np.mean(acceleration[motion[1:]]**2))),
++        "peak_acceleration_rad_s2": float(np.max(np.abs(acceleration[motion[1:]]))),
++        "terminal_max_error_rad": float(np.max(np.abs(q[terminal]-goal))),
++        "terminal_max_speed_rad_s": float(np.max(np.abs(v[terminal]))),
++        "peak_torque_Nm": float(np.max(np.abs(torque))),
++        "saturated_fraction": float(np.mean(np.abs(torque)>ctrl_limit)),
++        "joint_limit_excess_rad": float(max(0., np.max(model.jnt_range[jids,0]-q),
++                                             np.max(q-model.jnt_range[jids,1]))),
++    }
++    return metrics, trace
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--output", type=Path, required=True)
++    parser.add_argument("--recorded-start", type=Path)
++    parser.add_argument("--include-deployed", action="store_true")
++    parser.add_argument("--baseline-duration", type=float, default=4.)
++    args = parser.parse_args()
++    args.output.mkdir(parents=True, exist_ok=True)
++    target = load_target(ROOT / "arm_poses.yaml")
++    config = read_config(ROOT / "arm_poses.yaml")
++    starts = {f"saved_pose_{i}": np.array([p["joints"][n] for n in ARM_JOINTS])
++              for i, p in config["poses"].items() if i != target.pose_id}
++    low, high, _ = joint_limits()
++    rng = np.random.default_rng(103)
++    for i in range(3):
++        starts[f"offset_{i}"] = np.clip(target.positions+rng.uniform(-.5,.5,14), low+.05, high-.05)
++    recorded = json.loads(args.recorded_start.read_text()) if args.recorded_start else None
++    if recorded:
++        starts["recorded"] = np.array(recorded["command"])
++    kp, kd = gains()
++    kinds = ["cubic_zero", "quintic_zero", "cubic_velocity", "quintic_velocity",
++             "cubic_slow_velocity", "quintic_slow_velocity", "quintic_gentle_velocity",
++             "cubic_gentle_zero", "quintic_gentle_zero"]
++    if args.include_deployed:
++        kinds.append("deployed")
++    results, selected_traces = [], {}
++    for friction in (0., .2, .6):
++        model = load_model(friction)
++        for name, start in starts.items():
++            measured = np.array(recorded["measured"]) if name == "recorded" else start
++            for timing in ("regular", "jitter"):
++                for kind in kinds:
++                    scale = 1.5 if "gentle" in kind else 1.25 if "slow" in kind else 1.
++                    duration = target.duration if kind == "deployed" else args.baseline_duration*scale
++                    metrics, trace = simulate(model,kp,kd,start,measured,target.positions,
++                                              duration,kind,timing)
++                    results.append(dict(start=name,friction_Nm=friction,timing=timing,kind=kind,duration_s=duration,**metrics))
++                    if name == "recorded" and friction == .2 and timing == "jitter":
++                        selected_traces[kind] = trace
++        print(f"friction={friction}: completed {len(results)} cases", flush=True)
++    summary = {}
++    for kind in kinds:
++        rows = [r for r in results if r["kind"]==kind]
++        summary[kind] = {key: float(np.mean([r[key] for r in rows])) for key in (
++            "tracking_rmse_rad", "acceleration_rms_rad_s2", "peak_acceleration_rad_s2", "terminal_max_error_rad")}
++        summary[kind]["worst_limit_excess_rad"] = max(r["joint_limit_excess_rad"] for r in rows)
++        summary[kind]["worst_saturated_fraction"] = max(r["saturated_fraction"] for r in rows)
++    report = dict(mujoco=mujoco.__version__, model=str(MODEL),
++                  model_sha256=hashlib.sha256(MODEL.read_bytes()).hexdigest(),
++                  duration_s=target.duration, kp=kp.tolist(), kd=kd.tolist(),
++                  metric_windows={"tracking_and_acceleration": "0.1 s through trajectory end; excludes initialization transient",
++                                  "terminal": "1.5 s through 2 s after trajectory end",
++                                  "velocity_torque_and_limits": "entire simulation"},
++                  assumptions=["fixed torso and non-arm joints", "contacts disabled; not collision validation",
++                               "zero initial joint velocities, including recorded-position scenario",
++                               "50 Hz references, 500 Hz simulated motor PD", "production gravity compensation",
++                               "synthetic uncalibrated joint friction", "no walking/balance or hardware validation"],
++                  recorded_start=recorded, summary=summary, cases=results)
++    (args.output/"report.json").write_text(json.dumps(report,indent=2)+"\n")
++    np.savez_compressed(args.output/"traces.npz",**selected_traces)
++    if selected_traces:
++        import matplotlib
++        matplotlib.use("Agg")
++        import matplotlib.pyplot as plt
++        fig, axes = plt.subplots(2,2,figsize=(12,7))
++        for col, j in enumerate((9,12)):
++            for kind in ("cubic_zero", "cubic_gentle_zero", "quintic_gentle_velocity"):
++                trace = selected_traces[kind]
++                axes[0,col].plot(trace[:,0],trace[:,29+j],label=kind)
++                axes[1,col].plot(trace[:,0],trace[:,43+j],label=kind)
++            axes[0,col].set_title(ARM_JOINTS[j])
++            axes[0,col].set_ylabel("Measured position (rad)")
++            axes[1,col].set_ylabel("Measured velocity (rad/s)")
++        for ax in axes.flat:
++            ax.grid(alpha=.3)
++            ax.set_xlabel("Time (s)")
++            ax.legend(fontsize=8)
++        fig.suptitle("ELF3 fixed-base simulation; synthetic 0.2 Nm friction + timing jitter")
++        fig.tight_layout()
++        fig.savefig(args.output/"comparison.png",dpi=150)
++    print(json.dumps(summary,indent=2))
++
++
++if __name__ == "__main__":
++    main()

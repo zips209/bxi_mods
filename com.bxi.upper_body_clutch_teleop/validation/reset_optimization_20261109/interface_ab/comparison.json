@@ -1,0 +1,54 @@
+{
+  "teleop_tag1": {
+    "onset_r_wrist_z_s": [
+      2.6095074869999735,
+      2.796312024999679
+    ],
+    "onset_l_shoulder_y_s": [
+      1.2503522440001689,
+      1.2241362869999648
+    ],
+    "tracking_rmse_rad": 0.03011773738588492,
+    "max_step_rad": 0.005690321326255798,
+    "max_velocity_reference": 0.0
+  },
+  "teleop_tag3": {
+    "onset_r_wrist_z_s": [
+      2.3191059609998774,
+      2.3210185450006975
+    ],
+    "onset_l_shoulder_y_s": [
+      0.7570424879995699,
+      0.7613187930001004
+    ],
+    "tracking_rmse_rad": 0.036699705587755406,
+    "max_step_rad": 0.00563424825668335,
+    "max_velocity_reference": 0.0
+  },
+  "reset_tag1": {
+    "onset_r_wrist_z_s": [
+      2.6067319959993256,
+      2.837662585000544
+    ],
+    "onset_l_shoulder_y_s": [
+      1.2109101369997006,
+      1.2350854690002961
+    ],
+    "tracking_rmse_rad": 0.030120627768737574,
+    "max_step_rad": 0.0056750476360321045,
+    "max_velocity_reference": 0.0
+  },
+  "reset_tag3": {
+    "onset_r_wrist_z_s": [
+      2.3027678360003847,
+      2.316123616999903
+    ],
+    "onset_l_shoulder_y_s": [
+      0.7508096900000965,
+      0.7270413350006493
+    ],
+    "tracking_rmse_rad": 0.036751591424690144,
+    "max_step_rad": 0.0056732892990112305,
+    "max_velocity_reference": 0.0
+  }
+}

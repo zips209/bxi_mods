@@ -1,0 +1,82 @@
+schema: 1
+id: com.bxi.model_deployment
+name: 模型部署
+version: 0.3.0
+api: ">=4,<5"
+enable: true
+entrypoint: plugin:create_mod
+visibility: protected
+requires:
+  - id: com.bxi.basic_actions
+    version: ">=1,<2"
+conflicts: []
+python_exports: []
+runtime_requirements:
+  python:
+    - import: yaml
+    - import: numpy
+    - import: zmq
+    - import: PIL
+  ros:
+    - package: rclpy
+    - package: std_msgs
+    - package: communication
+    - package: sensor_msgs
+  system: []
+runtime_profiles:
+  host_ros:
+    mode: host
+nodes:
+  communication_agent:
+    runtime: command
+    entrypoint: worker.py
+    interpreter: python3
+    runtime_profile: host_ros
+    execution: process
+    lifecycle: mod
+    scheduling:
+      cpu_affinity: background
+    manifest:
+      label: 模型观测与通信（不发布电机命令）
+    restart:
+      max_attempts: 3
+      delay: 1.0
+      non_retryable_exit_codes: [64, 78]
+    shutdown:
+      signal: SIGINT
+      terminate_after: 2.0
+      kill_after: 4.0
+events:
+  activate:
+    slot: btn_10
+    value: 21
+states:
+  deployment:
+    manifest:
+      label: 模型部署（复位后待机）
+      group: Advanced
+      priority: 844
+      icon: precision_manufacturing
+      confirm: false
+routes:
+  - from: com.bxi.basic_actions/normal
+    event: activate
+    to: deployment
+    transition: instant
+actions:
+  - from: deployment
+    event: com.bxi.basic_actions/zero_torque
+    action: zero_torque
+    manifest:
+      label: 零力矩
+  - from: deployment
+    event: com.bxi.basic_actions/pd_brake
+    action: pd_brake
+    manifest:
+      label: PD制动
+  - from: deployment
+    event: com.bxi.basic_actions/normal
+    action: exit_deployment
+    manifest:
+      label: 退出部署
+      ui: stop

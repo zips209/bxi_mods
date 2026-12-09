@@ -1,0 +1,8 @@
+<CycloneDDS>
+  <Domain Id="any">
+    <Internal>
+      <!-- Four raw image streams can burst beyond the default socket buffer. -->
+      <SocketReceiveBufferSize min="64MiB"/>
+    </Internal>
+  </Domain>
+</CycloneDDS>

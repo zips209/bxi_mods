@@ -1,0 +1,61 @@
+# 模型部署独立配置：pose_id选择本地复位姿态；控制器重启后生效。
+# 3号双臂/头部姿态复制自采集配置；新增姿态请填写完整16个关节。
+# grippers=[左,右]，1=打开，0=闭合；进入模式时也会按此配置复位夹爪。
+schema: 1
+pose_id: 3
+poses:
+  3:
+    label: capture_pose_3
+    joints:
+      l_shoulder_y_joint: 0.46292022705078084
+      l_shoulder_x_joint: 0.4922943115234375
+      l_shoulder_z_joint: 0.21610546112060547
+      l_elbow_y_joint: -0.3957805633544922
+      l_wrist_x_joint: -0.4533834457397461
+      l_wrist_y_joint: 0.01277923583984375
+      l_wrist_z_joint: -0.08144474029541016
+      r_shoulder_y_joint: 0.5018310546875
+      r_shoulder_x_joint: -0.4465169906616211
+      r_shoulder_z_joint: -0.21000194549560547
+      r_elbow_y_joint: -0.4217214584350586
+      r_wrist_x_joint: 0.43812465705871545
+      r_wrist_y_joint: 0.02193450927734375
+      r_wrist_z_joint: 0.07038211822509766
+      head_y_joint: 0.4854278564453125
+      head_z_joint: 0.12874794006347656
+    grippers:
+    - 1.0
+    - 1.0
+reset:
+  # 关节按已验收的独立时长曲线运动，提前完成后保持；此窗口也用于夹爪复位。
+  duration_s: 4.0
+control:
+  arm_kp_scale: 1.0
+  gravity_scale: 1.0
+  torque_limit_scale: 0.8
+  gain_ramp_s: 0.4
+gripper:
+  buses:
+  - 5
+  - 6
+  can_id: 1
+  master_id: 17
+  kp: 10.0
+  kd: 0.5
+  open_rad:
+  - 5.0
+  - 5.0
+  closed_rad:
+  - 0.341
+  - 0.207
+  enable_interval_s: 1.0
+connection:
+  bootstrap_host: 0.0.0.0
+  bootstrap_port: 8089
+  shared_key_file: .shared_key
+  image_size: [320, 180]
+  heartbeat_interval_s: 0.5
+  heartbeat_timeout_s: 2.0
+cameras:
+  head: /hardware/head_depth_camera/color/image_raw
+  right: /hardware/right_wrist_camera/color/image_raw

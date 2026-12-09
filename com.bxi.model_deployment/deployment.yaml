@@ -1,0 +1,65 @@
+schema: 1
+pose_id: 3
+poses:
+  3:
+    label: capture_pose_3
+    joints:
+      l_shoulder_y_joint: 0.5018310546875
+      l_shoulder_x_joint: 0.4465169906616211
+      l_shoulder_z_joint: 0.21000194549560547
+      l_elbow_y_joint: -0.4217214584350586
+      l_wrist_x_joint: -0.43812465705871545
+      l_wrist_y_joint: 0.02193450927734375
+      l_wrist_z_joint: -0.07038211822509766
+      r_shoulder_y_joint: 0.5018310546875
+      r_shoulder_x_joint: -0.4465169906616211
+      r_shoulder_z_joint: -0.21000194549560547
+      r_elbow_y_joint: -0.4217214584350586
+      r_wrist_x_joint: 0.43812465705871545
+      r_wrist_y_joint: 0.02193450927734375
+      r_wrist_z_joint: 0.07038211822509766
+      head_y_joint: 0.4854278564453125
+      head_z_joint: 0.12874794006347656
+    grippers:
+    - 1.0
+    - 1.0
+reset:
+  duration_s: 4.0
+control:
+  arm_kp_scale: 1.0
+  gravity_scale: 1.0
+  torque_limit_scale: 0.8
+  gain_ramp_s: 0.4
+motion:
+  joint_velocity_rad_s: 1.0
+  joint_acceleration_rad_s2: 2.0
+  gripper_velocity_s: 1.0
+  gripper_acceleration_s2: 4.0
+  response_s: 0.15
+gripper:
+  buses:
+  - 5
+  - 6
+  can_id: 1
+  master_id: 17
+  kp: 10.0
+  kd: 0.5
+  endpoints_file: /home/bxi/tools/robot/gripper/config.yaml
+  enable_interval_s: 1.0
+connection:
+  head_color_profile:
+    manager: /depth_camera_manager
+    parameter: rgb_camera.color_profile
+  png_uncompressed_hosts: [192.168.1.102]
+  bootstrap_host: 0.0.0.0
+  bootstrap_port: 8089
+  shared_key_file: .shared_key
+  image_size:
+  - 848
+  - 480
+  heartbeat_interval_s: 0.5
+  heartbeat_timeout_s: 2.0
+cameras:
+  head: /hardware/head_depth_camera/color/image_raw
+  right: /hardware/right_wrist_camera/color/image_raw
+  left: /hardware/left_wrist_camera/color/image_raw

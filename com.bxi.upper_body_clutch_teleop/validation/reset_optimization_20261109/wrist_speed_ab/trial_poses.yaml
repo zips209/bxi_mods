@@ -1,0 +1,51 @@
+pose_id: 1
+reset_duration_s: 4.0
+poses:
+  1:
+    joints:
+      l_shoulder_y_joint: 0.2
+      l_shoulder_x_joint: 0.2
+      l_shoulder_z_joint: 0.0
+      l_elbow_y_joint: 0.6
+      l_wrist_x_joint: 0.0
+      l_wrist_y_joint: 0.0
+      l_wrist_z_joint: 0.0
+      r_shoulder_y_joint: 0.2
+      r_shoulder_x_joint: -0.2
+      r_shoulder_z_joint: 0.0
+      r_elbow_y_joint: 0.6
+      r_wrist_x_joint: 0.0
+      r_wrist_y_joint: 0.0
+      r_wrist_z_joint: 0.0
+  2:
+    joints:
+      l_shoulder_y_joint: 0.5067901611328125
+      l_shoulder_x_joint: 0.2882051467895508
+      l_shoulder_z_joint: 0.22297286987304688
+      l_elbow_y_joint: -0.5945301055908203
+      l_wrist_x_joint: -0.14629554748535156
+      l_wrist_y_joint: 0.02841949462890625
+      l_wrist_z_joint: -0.07266715965270996
+      r_shoulder_y_joint: 0.5067901611328125
+      r_shoulder_x_joint: -0.2882051467895508
+      r_shoulder_z_joint: -0.22297286987304688
+      r_elbow_y_joint: -0.5945301055908203
+      r_wrist_x_joint: 0.14629554748535156
+      r_wrist_y_joint: 0.02841949462890625
+      r_wrist_z_joint: 0.07266715965270996
+  3:
+    joints:
+      l_shoulder_y_joint: 0.2
+      l_shoulder_x_joint: 0.2
+      l_shoulder_z_joint: 0.0
+      l_elbow_y_joint: 0.6
+      l_wrist_x_joint: 0.0
+      l_wrist_y_joint: 0.0
+      l_wrist_z_joint: 0.0
+      r_shoulder_y_joint: 0.2
+      r_shoulder_x_joint: -0.2
+      r_shoulder_z_joint: 0.0
+      r_elbow_y_joint: 0.6
+      r_wrist_x_joint: 0.0
+      r_wrist_y_joint: 0.0
+      r_wrist_z_joint: 0.07038211822509766

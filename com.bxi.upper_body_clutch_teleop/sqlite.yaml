@@ -1,0 +1,8 @@
+# SQLite retains a rollback journal and syncs each transaction. The cache is
+# internal to SQLite; the recorder's bounded message queue remains the only
+# application queue.
+write:
+  pragmas:
+    - journal_mode = PERSIST
+    - synchronous = NORMAL
+    - cache_size = -32768

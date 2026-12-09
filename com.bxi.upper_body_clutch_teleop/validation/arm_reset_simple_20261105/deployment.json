@@ -1,0 +1,20 @@
+{
+  "created_at": "2026-11-05T18:48:24.640672+08:00",
+  "status": "superseded by fixed-start continuity repair; see ../reset_continuity_20261105/deployment.json",
+  "hardware_motion_executed": false,
+  "selected": "q_cmd = (1-u)*q_measured + u*q_goal; u=min(elapsed/4,1); 50 Hz; desired velocity zero",
+  "tests": "72 passed in 1.20s",
+  "simulation_cases": 36,
+  "simulation_result": "All cases completed within terminal position/speed bounds; no saturation or joint limit violation. Tracking and acceleration metrics did not improve versus the original cubic baseline. No claim of hardware smoothness.",
+  "supersedes": "../arm_reset_20261105/deployment.json",
+  "files_sha256": {
+    "arm_pose.py": "d9b40dbf476cb932d68927262bfdb32d83ca83cf46e605c03bdfb4a71b0b2f15",
+    "arm_bridge.py": "22d8bd4eda3df9754a6a696eb4db23b0f622d8d9d8430c5c1daeb998bb4bea60",
+    "state.py": "5ff2f2024104d3df32ec396fab6ee19640dac4146d6176a920680dcaab733bb8",
+    "arm_poses.yaml": "03fa70f8d5cd97d0bc757052d3a2fa904c93517a9d8dfd4ea1dd80b020d48294",
+    "README.md": "c2d7f3625ce36d69cd190389f2c40467d2ac2336261b107792215f72d00555be",
+    "tests/test_arm_pose.py": "bd6068662281fdf22e044eccd2ac34e2e091ea55804cea35bc4e6e6ddec1fbb1",
+    "tests/test_arm_pose_reset.py": "849585a25763f0de9caa33fee16b37634aa3d28adb21d528603dca49bcc20776",
+    "tools/simulate_arm_reset.py": "fb38004c1c88530a3b69fa78002c579384f335f10cc76342a74c69982ebcffb1"
+  }
+}

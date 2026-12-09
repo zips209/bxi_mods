@@ -1,0 +1,24 @@
+type = struct {
+    float p_des;
+    float v_des;
+    float kp;
+    float kd;
+    float t_ff;
+}
+type = struct {
+    int bus;
+    int id;
+    int dir;
+    int type;
+    float max_pos;
+    float min_pos;
+    float max_vel;
+    float max_tor;
+    float pos_limit_min;
+    float pos_limit_max;
+    float vel_limit;
+    float tor_limit;
+    float max_kd;
+    int enable;
+} [31]
+$1 = {bus = 4, id = 7, dir = 1, type = 4, max_pos = 12.5, min_pos = -12.5, max_vel = 45, max_tor = 40, pos_limit_min = -3, pos_limit_max = 3, vel_limit = 40, tor_limit = 21, max_kd = 5, enable = 1}

@@ -1,0 +1,22 @@
+{
+  "created_at": "2026-11-05T19:56:23.650401+08:00",
+  "status": "deployed on disk; full controller reload and attended hardware validation pending",
+  "selected": "4 s fixed last-command linear interpolation for arms and saved head pose; zero desired velocity",
+  "cause": "Previous measured-position blend replaced the last command with feedback at t=0, abruptly removing the existing proportional position-error term. Hardware causality needs fresh recording.",
+  "head": "Preserved existing head integration and ID 3 saved angles; fixed head start snapshot; verified 16-joint command composition.",
+  "tests": "75 passed in 1.16s",
+  "simulation_cases": 36,
+  "simulation_result": "arm/head initial command jumps zero; no limits/saturation; terminal errors < 0.03 rad and speeds < 0.05 rad/s. Fixed-base simulation, synthetic friction, no collision or balance validation.",
+  "hardware_motion_executed": false,
+  "files_sha256": {
+    "arm_pose.py": "09b093d7675ac5f0b3afdd3e6e8ce8a8ba76a943112e92c8a6e4ecbba66fcf15",
+    "arm_bridge.py": "a3c3873be9b4f8fc8e0e299668551b6bb39f0edc640e67a3e2707778792b9a8d",
+    "state.py": "009c5e041abfc5838c7895145aeb1f4cf5c890412faf8d10674a62cb0366839e",
+    "arm_poses.yaml": "7bb6b1d369897a77aa8a1e99bec27d924335986eaa2af7ee295b7bbffec5fc22",
+    "README.md": "d130feb0b430564490468f403141e95875ab5d38cc5901b27c4b5917d41bdd22",
+    "tests/test_arm_pose.py": "fba10fa4c1fe3d1e4e290c020250b998b59fcebe0768bc084dc1f39c986c69ac",
+    "tests/test_arm_pose_reset.py": "d89bbdf66f273bbb30152663babc591f6c22e4e8697811d839aa59e364beed97",
+    "tests/test_reset_continuity.py": "21ca0a62dd91e9223a09bed63f35af1db55c65cae58b4d8957526efe08a83ecf",
+    "tools/simulate_arm_reset.py": "f14910a852c068c3dd985b83b2873fdb78a44026ad51bc5804544d46d788186a"
+  }
+}

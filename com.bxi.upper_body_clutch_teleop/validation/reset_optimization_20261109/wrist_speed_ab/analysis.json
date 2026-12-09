@@ -1,0 +1,109 @@
+{
+  "result": "completed_wrist_duration_ABBA_4_roundtrips",
+  "phases": [
+    {
+      "cycle": 1,
+      "pose_id": 3,
+      "duration_s": 4.0,
+      "initial_measured_q": 0.01697540283203125,
+      "initial_command_q": 0.0,
+      "onset_s": 1.9851356549997945,
+      "effort_near_onset_Nm": 0.18540117862588856,
+      "initial_residual_rad": -0.01697540283203125,
+      "end_residual_rad": -0.017547607421875,
+      "command_at_onset_rad": 0.03479871153831482,
+      "command_minus_initial_measured_at_onset_rad": 0.01782330870628357
+    },
+    {
+      "cycle": 1,
+      "pose_id": 1,
+      "duration_s": 4.0,
+      "initial_measured_q": 0.052834510803222656,
+      "initial_command_q": 0.07038211822509766,
+      "onset_s": 3.0292480290008825,
+      "effort_near_onset_Nm": -0.5859838524814779,
+      "initial_residual_rad": 0.017547607421875,
+      "end_residual_rad": 0.033379554748535156,
+      "command_at_onset_rad": 0.015548281371593475,
+      "command_minus_initial_measured_at_onset_rad": -0.03728622943162918
+    },
+    {
+      "cycle": 2,
+      "pose_id": 3,
+      "duration_s": 2.0,
+      "initial_measured_q": 0.033379554748535156,
+      "initial_command_q": 0.0,
+      "onset_s": 1.3869209399999818,
+      "effort_near_onset_Nm": 0.14661542482608783,
+      "initial_residual_rad": -0.033379554748535156,
+      "end_residual_rad": -0.0171661376953125,
+      "command_at_onset_rad": 0.0506431944668293,
+      "command_minus_initial_measured_at_onset_rad": 0.017263639718294144
+    },
+    {
+      "cycle": 2,
+      "pose_id": 1,
+      "duration_s": 2.0,
+      "initial_measured_q": 0.053215980529785156,
+      "initial_command_q": 0.07038211822509766,
+      "onset_s": 1.4415962880002553,
+      "effort_near_onset_Nm": -0.5372371404435963,
+      "initial_residual_rad": 0.0171661376953125,
+      "end_residual_rad": 0.033379554748535156,
+      "command_at_onset_rad": 0.017135269939899445,
+      "command_minus_initial_measured_at_onset_rad": -0.03608071058988571
+    },
+    {
+      "cycle": 3,
+      "pose_id": 3,
+      "duration_s": 2.0,
+      "initial_measured_q": 0.033379554748535156,
+      "initial_command_q": 0.0,
+      "onset_s": 1.3828806940000504,
+      "effort_near_onset_Nm": 0.14661445764599235,
+      "initial_residual_rad": -0.033379554748535156,
+      "end_residual_rad": -0.0171661376953125,
+      "command_at_onset_rad": 0.05076698586344719,
+      "command_minus_initial_measured_at_onset_rad": 0.017387431114912033
+    },
+    {
+      "cycle": 3,
+      "pose_id": 1,
+      "duration_s": 2.0,
+      "initial_measured_q": 0.053215980529785156,
+      "initial_command_q": 0.07038211822509766,
+      "onset_s": 1.4373080280001886,
+      "effort_near_onset_Nm": -0.5372381077194046,
+      "initial_residual_rad": 0.0171661376953125,
+      "end_residual_rad": 0.033379554748535156,
+      "command_at_onset_rad": 0.01769416593015194,
+      "command_minus_initial_measured_at_onset_rad": -0.03552181459963322
+    },
+    {
+      "cycle": 4,
+      "pose_id": 3,
+      "duration_s": 4.0,
+      "initial_measured_q": 0.033379554748535156,
+      "initial_command_q": 0.0,
+      "onset_s": 2.832854861000669,
+      "effort_near_onset_Nm": 0.1855907173957826,
+      "initial_residual_rad": -0.033379554748535156,
+      "end_residual_rad": -0.0171661376953125,
+      "command_at_onset_rad": 0.05087370425462723,
+      "command_minus_initial_measured_at_onset_rad": 0.01749414950609207
+    },
+    {
+      "cycle": 4,
+      "pose_id": 1,
+      "duration_s": 4.0,
+      "initial_measured_q": 0.053215980529785156,
+      "initial_command_q": 0.07038211822509766,
+      "onset_s": 2.9351300309999715,
+      "effort_near_onset_Nm": -0.5568756197533036,
+      "initial_residual_rad": 0.0171661376953125,
+      "end_residual_rad": 0.033379554748535156,
+      "command_at_onset_rad": 0.01757679507136345,
+      "command_minus_initial_measured_at_onset_rad": -0.03563918545842171
+    }
+  ]
+}

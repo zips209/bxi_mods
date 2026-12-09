@@ -1,0 +1,50 @@
+2026-11-05 录制器部署与排查资料索引
+
+19:51 相机运行恢复补充
+  正式相机进程曾因 corrupted double-linked list 以 -6 退出，导致
+  missing_color；已单独恢复当前会话相机，录制器确认过 ready=true。
+  相机随硬件主 launch 启动；遥操作模式只管理录制器/预览，不重新启动相机。
+  bxi_depth_camera/launch/cameras.launch.py 的源码和部署副本已设置
+  respawn=True、respawn_delay=2.0，下次正常机器人启动时生效。
+  当前会话的相机为直接恢复进程；未重启控制程序，未主动开始录制。
+  备份、崩溃证据与检查：归档 recovery_missing_color/。
+
+正式实现
+  native/raw_recorder/：录制、关节配对和视频写入。
+  recording_preview.py、recording_status_web.py、recording_status.html：预览与状态。
+  tools/build_raw_recorder.py：构建入口。
+  tools/check_recording.py：数据检查入口。
+  tests/test_recording_*.py 等：维护正式实现的回归测试，留在模块内。
+
+今日独立排查脚本与结果已归档到：
+  /opt/bxi/third_party/camera_recording_audit/2026-11-05/
+  从该目录 README.txt 阅读结论、局限、原始证据位置与后续待办。
+  原 tools/validate_recording_dds.py 已迁至归档的 tools/，不属于运行依赖。
+  其他任务的手臂/头部控制验证材料未在本次相机排查归档中移动。
+
+录制器上线版本
+  bin/linux-x86_64/raw_recorder
+  SHA256：5e33560837d7ec5abc323bc31c3636a30edfadb6163ccd7c229f4de2138664f6
+  当时测试：45 项通过；12 段实录；24037 个视频帧解码验证通过。
+  本次整理没有修改运行源码、二进制、相机配置或启动任何硬件测试。
+  归档中 deployment/files_before.json 记录整理时实际部署文件哈希。
+
+回滚材料
+  归档 experiments/recorder_fix_20261105/before/ 保存本轮录制器改动前文件。
+  同目录 changes.diff 记录改动。回滚时按实际需要恢复对应文件；不要覆盖
+  其他任务随后修改的手臂控制、相机驱动或配置。
+
+UVC 驱动状态
+  当前 16 URB 模块仅临时加载，未替换系统 /lib/modules 下的模块。
+  整理时 srcversion：BE88574F31A8A7739C25FC7。
+  系统原版副本：归档 experiments/urb_fix_20261105/before/uvcvideo.ko。
+  停止所有相机/录像设备占用后，可用以下工具恢复系统原版：
+    sudo python3 /opt/bxi/third_party/camera_recording_audit/2026-11-05/experiments/urb_fix_20261105/switch_uvc.py stock
+  工具会先检查设备占用和原模块哈希；只适用于此次 6.8.0-138 内核环境。
+  重启亦会加载磁盘系统版本。本次归档未执行回滚或重启。
+
+边界与未完成
+  16 URB 的 120 秒测试改善了观测到的缺帧，但 5 分钟目标测试在 219.4 秒
+  发生 USB 断流，未通过。人工插拔后 30 秒 SDK 双流检查恢复正常。
+  自动重连尚未有效验证，不能标注为已修复。
+  相机 SDK 在其他工作中已更新；旧实验结果不等于当前相机版本验收。

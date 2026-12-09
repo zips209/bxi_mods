@@ -1,0 +1,2 @@
+# Required by arm_pose.py and the IK bridge's pose reset configuration loader.
+PyYAML==6.0.2

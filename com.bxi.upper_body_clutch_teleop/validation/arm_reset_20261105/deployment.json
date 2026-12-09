@@ -1,0 +1,29 @@
+{
+  "created_at": "2026-11-05T18:38:21.731674+08:00",
+  "status": "superseded by user-requested simple measured-position blend; never activated on hardware",
+  "hardware_motion_executed": false,
+  "selected": "quintic position with analytic velocity, duration 6 s, unchanged gains and gravity compensation",
+  "test_result": "89 passed in 1.39s",
+  "test_files": [
+    "test_arm_pose.py",
+    "test_arm_pose_reset.py",
+    "test_reset_velocity.py",
+    "test_head_control.py",
+    "test_posture_continuity.py",
+    "test_clutch.py"
+  ],
+  "simulation_cases": 360,
+  "hardware_acceptance": "At the robot, restart controller safely; enter teleop; record complete reset; short press/release X; compare commanded/actual q and dq, intervals and arrival logs.",
+  "rollback": "Restore arm_pose.py, arm_bridge.py, state.py and arm_poses.yaml from before/ together, then restart controller safely.",
+  "files_sha256": {
+    "arm_pose.py": "9adc25357408838bef6a09589940abfce4ea0be8dd1486c7dc014d29c5723901",
+    "arm_bridge.py": "11b50f6715eb6d3270ebdd8a67ceecb65f0e9bd27445285b2428b0b7faa645d5",
+    "state.py": "1b0928392fab9769568e39450c77bba0b7b38ba39eb51f120045f3da3394036c",
+    "arm_poses.yaml": "2f76acd793231604669023c4cf264603fbecc25dc7816730ffa2643bda9c91d3",
+    "README.md": "69ed925aa1bde21d070f09664bb6de6db6a0827881f0762c487f26a312993c89",
+    "tests/test_arm_pose.py": "2cd02fdad4e2b5cf33849dc07741b7b79298a28a6a1bbad61f7a0b1b740f18d9",
+    "tests/test_arm_pose_reset.py": "e841926d560325c66317591b47a953222a1a509a78fba6ae596178aacf9b6ebc",
+    "tests/test_reset_velocity.py": "b58a65a235788be342aad32c323f276b92664799750ae4940227abb549da56c0",
+    "tools/simulate_arm_reset.py": "685c8a5831ef9dc4ad3e4495534fabc1a1de5ec9c07bad26cbff3a0e4bc0e360"
+  }
+}

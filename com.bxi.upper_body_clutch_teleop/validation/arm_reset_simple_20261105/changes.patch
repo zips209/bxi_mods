@@ -1,0 +1,183 @@
+--- a/arm_pose.py
++++ b/arm_pose.py
+@@ -142,21 +142,23 @@
+ 
+ 
+ class ResetTrajectory:
+-    """Joint interpolation with zero endpoint velocity."""
++    """Unitree-style timed blend from latest measured angles to the target."""
+ 
+     def __init__(self, start, target: PoseTarget, started_at: float,
+                  velocity_limit: np.ndarray) -> None:
+         self.start = joint_positions(ARM_JOINTS, start)
+         self.target = target
+         self.started_at = started_at
+-        peak_speed = 1.5 * np.abs(target.positions - self.start) / target.duration
+-        if np.any(peak_speed > velocity_limit):
++        # Necessary duration check only: actual command steps are guarded by the
++        # bridge because this feedback-based blend has no fixed peak derivative.
++        average_speed = np.abs(target.positions - self.start) / target.duration
++        if np.any(average_speed > velocity_limit):
+             raise ValueError("reset_duration_s is too short for the configured joint speed limit")
+ 
+-    def sample(self, now: float) -> tuple[np.ndarray, bool]:
++    def sample(self, now: float, measured: np.ndarray) -> tuple[np.ndarray, bool]:
+         u = float(np.clip((now - self.started_at) / self.target.duration, 0.0, 1.0))
+-        blend = u * u * (3.0 - 2.0 * u)
+-        return self.start + blend * (self.target.positions - self.start), u >= 1.0
++        command = (1.0 - u) * measured + u * self.target.positions
++        return command, u >= 1.0
+ 
+ 
+ def capture_pose(topic: str, timeout: float) -> tuple[list[str], list[float]]:
+--- a/arm_bridge.py
++++ b/arm_bridge.py
+@@ -675,7 +675,7 @@
+             self._rebase_reset_hold()
+             self.get_logger().warning("双臂复位中止：机器人反馈过期，保持最后目标")
+         else:
+-            command, complete = trajectory.sample(now)
++            command, complete = trajectory.sample(now, self._reset_measured)
+             if np.max(np.abs(command - self._last_published_arm_positions)) > (
+                 self._maximum_reference_step + 1e-6
+             ):
+--- a/README.md
++++ b/README.md
+@@ -69,12 +69,18 @@
+ 以及参与其他面键组合的 X 均不触发。`ABXY` 校准和握键/扳机功能保留。
+ 复位期间再次按 X 会被忽略，既不取消也不排队。
+ 
+-双臂从最近接收的最终关节指令沿三次平滑曲线移动，在指定时长到达目标指令，
++复位采用宇树 G1 官方 Python 示例的简单位置混合方式：每20 ms读取最新双臂
++实测角度，计算 `比例 = min(已用时间 / reset_duration_s, 1)`，然后发布
++`目标指令 = (1−比例)×当前实测角度 + 比例×保存姿态`。默认时长为4秒，
++到时间后保持保存姿态。它不是固定起点的线性轨迹，实际到达速度取决于电机跟踪。
++期望速度始终为零，沿用本机PD增益和重力补偿。
+ 不混入站立策略的双臂静止目标。实际到位另外依据位置误差不超过0.03rad、
+ 速度不超过0.05rad/s并持续0.2秒确认，轨迹结束不等于实测已到位。
+ 复位后保持目标；松开再握对应 grip 后恢复该侧遥操，离合锚点和关节参考同步更新。
+ 反馈超过0.2秒未更新或控制周期延迟导致单步目标超过现有限幅时，中止轨迹并保持
+ 最后已发目标，不在恢复后追赶旧轨迹。固定时长不因限速自动延长。
++平均位移/时长检查只用于拒绝明显不合理的时长，反馈混合不具有固定的峰值速度；
++实际下发仍执行原有0.12 rad单步保护。
+ 最终指令默认订阅 `/hardware/actuators_cmds`，仿真使用其他话题时可通过桥的
+ `--final-command-topic` 参数指定；复位要求指令和实测反馈均新鲜。
+ 
+@@ -82,6 +88,11 @@
+ `pico_clutch/head_stick`（`sensor_msgs/Joy`）判断时效，双臂复位不影响头部目标。
+ 内部 `JointState.header.frame_id` 的
+ `pico_clutch/arm_pose_reset` 标记使状态层直接使用复位轨迹；它不是 TF 空间坐标系。
++
++2026-11-05：按简化要求撤回五次轨迹、轨迹速度参考及其额外超时处理，
++恢复4秒配置。旧仿真对比与撤回版本保留在 `validation/arm_reset_20261105/`，
++不代表当前简单方案的效果。新版本需重新加载控制程序及遥操桥后生效，尚未真机验收。
++算法来源：[宇树 G1 官方 Python 示例](https://github.com/unitreerobotics/unitree_sdk2_python/blob/master/example/g1/high_level/g1_arm7_sdk_dds_example.py)。
+ 
+ YAML 依赖见 `requirements-arm-pose.txt`，IK 独立 Python 环境也需安装。
+ 当前环境已离线复用本机 `/usr/local/lib/python3.10/dist-packages` 的 PyYAML 6.0.2。
+--- a/tests/test_arm_pose.py
++++ b/tests/test_arm_pose.py
+@@ -90,43 +90,25 @@
+     assert list(tmp_path.iterdir()) == [path]
+ 
+ 
+-def test_timed_trajectory_reaches_exact_target_with_smooth_endpoints():
+-    target = PoseTarget(1, 3.0, np.ones(14) * 0.2)
+-    trajectory = ResetTrajectory(np.zeros(14), target, 10.0, np.ones(14))
+-    np.testing.assert_array_equal(trajectory.sample(10)[0], np.zeros(14))
+-    assert not trajectory.sample(12.99)[1]
+-    np.testing.assert_allclose(trajectory.sample(11.5)[0], target.positions / 2)
+-    q, done = trajectory.sample(13)
+-    assert done
+-    np.testing.assert_array_equal(q, target.positions)
+-    np.testing.assert_array_equal(trajectory.sample(20)[0], target.positions)
+-    # The early motion is visible while the endpoint velocity remains zero.
+-    np.testing.assert_allclose(trajectory.sample(10.15)[0], target.positions * 0.00725)
+-    assert np.max(trajectory.sample(10.001)[0]) < 1e-7
+-    assert np.max(target.positions - trajectory.sample(12.999)[0]) < 1e-7
++def test_reset_blends_latest_measurement_and_holds_exact_target():
++    target = PoseTarget(1, 4.0, np.full(14, .2))
++    trajectory = ResetTrajectory(np.zeros(14), target, 10., np.ones(14))
++    measured = np.full(14, .08)
++    np.testing.assert_array_equal(trajectory.sample(10., measured)[0], measured)
++    np.testing.assert_allclose(trajectory.sample(12., measured)[0], .14)
++    # The next reference follows NEW feedback, not the captured starting point.
++    np.testing.assert_allclose(trajectory.sample(12., np.full(14, .12))[0], .16)
++    assert not trajectory.sample(13.99, measured)[1]
++    for now in (14., 20.):
++        q, done = trajectory.sample(now, measured)
++        assert done
++        np.testing.assert_array_equal(q, target.positions)
+ 
+ 
+ def test_too_short_duration_is_rejected_instead_of_silently_extended():
+     with pytest.raises(ValueError, match="too short"):
+-        ResetTrajectory(np.zeros(14), PoseTarget(1, 0.01, np.ones(14) * 0.2),
+-                        0, np.ones(14))
+-
+-
+-def test_cubic_trajectory_checks_its_peak_joint_speed():
+-    target = PoseTarget(1, 3.0, np.ones(14) * 0.2)
+-    ResetTrajectory(np.zeros(14), target, 0, np.ones(14) * 0.101)
+-    with pytest.raises(ValueError, match="too short"):
+-        ResetTrajectory(np.zeros(14), target, 0, np.ones(14) * 0.099)
+-
+-
+-def test_five_second_trajectory_starts_smoothly_and_reaches_target():
+-    target = PoseTarget(1, 5.0, np.full(14, 0.2))
+-    trajectory = ResetTrajectory(np.zeros(14), target, 10.0, np.ones(14))
+-    np.testing.assert_allclose(trajectory.sample(10.5)[0], target.positions * 0.028)
+-    assert not trajectory.sample(14.99)[1]
+-    position, complete = trajectory.sample(15.0)
+-    assert complete
+-    np.testing.assert_allclose(position, target.positions)
++        ResetTrajectory(np.zeros(14), PoseTarget(1, .01, np.full(14, .2)),
++                        0., np.ones(14))
+ 
+ 
+ def test_x_is_release_triggered_and_held_startup_or_long_press_is_ignored():
+--- a/tests/test_arm_pose_reset.py
++++ b/tests/test_arm_pose_reset.py
+@@ -82,6 +82,7 @@
+     for now in np.linspace(100, 103, 151):
+         bridge._reset_feedback_at = now
+         bridge._tick_reset(now, {})
++        bridge._reset_measured = bridge._last_published_arm_positions.copy()
+         bridge._solver.update_measured(ARM_JOINTS, bridge._last_published_arm_positions)
+     assert bridge._reset_trajectory is None
+     np.testing.assert_allclose(bridge._last_published_arm_positions, target, atol=1e-7)
+@@ -107,14 +108,14 @@
+     assert np.max(np.abs(bridge._last_published_arm_positions[:7] - target[:7])) > 1e-5
+ 
+ 
+-def test_reset_starts_at_latest_final_command_and_ignores_repeated_start(bridge):
++def test_reset_starts_from_feedback_and_ignores_repeated_start(bridge):
+     command = INITIAL + .04
+     bridge._reset_command = command.copy()
+     bridge._last_published_arm_positions = INITIAL + .02
+     bridge._start_reset(100)
+     trajectory = bridge._reset_trajectory
+     bridge._tick_reset(100, {})
+-    np.testing.assert_allclose(bridge._publish_joint_reference.call_args.args[0], command)
++    np.testing.assert_allclose(bridge._publish_joint_reference.call_args.args[0], INITIAL)
+     bridge._start_reset(100.01)
+     assert bridge._reset_trajectory is trajectory
+ 
+@@ -291,6 +292,17 @@
+     message = bridge._command_publisher.publish.call_args.args[0]
+     assert message.header.frame_id == RESET_FRAME_ID
+     assert message.name == list(ARM_JOINTS)
++    assert not message.velocity
++
++
++def test_reset_tick_uses_latest_feedback_instead_of_frozen_start(bridge):
++    bridge._start_reset(100.)
++    bridge._reset_measured = INITIAL + .04
++    bridge._reset_feedback_at = 101.5
++    target = bridge._reset_trajectory.target.positions
++    bridge._tick_reset(101.5, {})
++    np.testing.assert_allclose(bridge._last_published_arm_positions,
++                               .5*(INITIAL+.04) + .5*target, atol=1e-7)
+ 
+ 
+ def test_state_reset_bypasses_rest_pose_blend_and_leaves_head_input_untouched(monkeypatch):

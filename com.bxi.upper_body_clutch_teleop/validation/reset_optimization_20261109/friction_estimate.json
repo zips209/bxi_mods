@@ -1,0 +1,246 @@
+{
+  "reset_diagnosis_20261109": {
+    "l_shoulder_y_joint": {
+      "negative_median": -2.4924975782594143,
+      "positive_median": 0.15138620354516685,
+      "coulomb_estimate": 1.3219418909022906,
+      "bias": -1.1705556873571237,
+      "samples": {
+        "-1": 509,
+        "1": 396
+      }
+    },
+    "l_shoulder_x_joint": {
+      "negative_median": -1.5303625397529799,
+      "positive_median": 0.969006558394325,
+      "coulomb_estimate": 1.2496845490736526,
+      "bias": -0.2806779906793274,
+      "samples": {
+        "-1": 652,
+        "1": 424
+      }
+    },
+    "l_shoulder_z_joint": {
+      "negative_median": 0.5540306869139139,
+      "positive_median": 0.8726455168700982,
+      "coulomb_estimate": 0.15930741497809214,
+      "bias": 0.713338101892006,
+      "samples": {
+        "-1": 446,
+        "1": 588
+      }
+    },
+    "l_elbow_y_joint": {
+      "negative_median": -2.976530220386735,
+      "positive_median": 0.9014784474378864,
+      "coulomb_estimate": 1.9390043339123106,
+      "bias": -1.0375258864744243,
+      "samples": {
+        "-1": 935,
+        "1": 928
+      }
+    },
+    "l_wrist_x_joint": {
+      "negative_median": -0.28783094295674566,
+      "positive_median": 0.20116289889033565,
+      "coulomb_estimate": 0.24449692092354064,
+      "bias": -0.04333402203320501,
+      "samples": {
+        "-1": 945,
+        "1": 891
+      }
+    },
+    "l_wrist_z_joint": {
+      "negative_median": -0.16888313768309945,
+      "positive_median": 0.239490972841726,
+      "coulomb_estimate": 0.2041870552624127,
+      "bias": 0.03530391757931327,
+      "samples": {
+        "-1": 275,
+        "1": 131
+      }
+    },
+    "r_shoulder_y_joint": {
+      "negative_median": -1.5944293426593408,
+      "positive_median": -0.7922647922554935,
+      "coulomb_estimate": 0.40108227520192363,
+      "bias": -1.1933470674574171,
+      "samples": {
+        "-1": 862,
+        "1": 923
+      }
+    },
+    "r_shoulder_x_joint": {
+      "negative_median": -2.084871530532837,
+      "positive_median": 2.3735709724369176,
+      "coulomb_estimate": 2.2292212514848773,
+      "bias": 0.14434972095204035,
+      "samples": {
+        "-1": 343,
+        "1": 246
+      }
+    },
+    "r_shoulder_z_joint": {
+      "negative_median": -0.7977447509765625,
+      "positive_median": -0.38880872097054664,
+      "coulomb_estimate": 0.20446801500300793,
+      "bias": -0.5932767359735546,
+      "samples": {
+        "-1": 471,
+        "1": 604
+      }
+    },
+    "r_elbow_y_joint": {
+      "negative_median": -2.230922562607705,
+      "positive_median": 0.054419225462265075,
+      "coulomb_estimate": 1.142670894034985,
+      "bias": -1.08825166857272,
+      "samples": {
+        "-1": 948,
+        "1": 955
+      }
+    },
+    "r_wrist_x_joint": {
+      "negative_median": -0.21018726110775682,
+      "positive_median": 0.2992767995297315,
+      "coulomb_estimate": 0.25473203031874414,
+      "bias": 0.04454476921098735,
+      "samples": {
+        "-1": 953,
+        "1": 827
+      }
+    },
+    "r_wrist_z_joint": {
+      "negative_median": -0.3370682305935446,
+      "positive_median": 0.2059665187774224,
+      "coulomb_estimate": 0.27151737468548354,
+      "bias": -0.06555085590806112,
+      "samples": {
+        "-1": 93,
+        "1": 69
+      }
+    }
+  },
+  "reset_optimization_20261109": {
+    "l_shoulder_y_joint": {
+      "negative_median": -2.46165483894352,
+      "positive_median": 0.2118346569326603,
+      "coulomb_estimate": 1.3367447479380903,
+      "bias": -1.12491009100543,
+      "samples": {
+        "-1": 489,
+        "1": 423
+      }
+    },
+    "l_shoulder_x_joint": {
+      "negative_median": -1.52136774924465,
+      "positive_median": 1.068089366154518,
+      "coulomb_estimate": 1.294728557699584,
+      "bias": -0.22663919154506595,
+      "samples": {
+        "-1": 645,
+        "1": 462
+      }
+    },
+    "l_shoulder_z_joint": {
+      "negative_median": 0.5338285763750016,
+      "positive_median": 0.8718129564288823,
+      "coulomb_estimate": 0.16899219002694038,
+      "bias": 0.7028207664019419,
+      "samples": {
+        "-1": 460,
+        "1": 598
+      }
+    },
+    "l_elbow_y_joint": {
+      "negative_median": -3.036186722304257,
+      "positive_median": 0.9367893677035903,
+      "coulomb_estimate": 1.9864880450039237,
+      "bias": -1.0496986773003334,
+      "samples": {
+        "-1": 920,
+        "1": 929
+      }
+    },
+    "l_wrist_x_joint": {
+      "negative_median": -0.2889473165329695,
+      "positive_median": 0.2016757909756381,
+      "coulomb_estimate": 0.2453115537543038,
+      "bias": -0.04363576277866571,
+      "samples": {
+        "-1": 933,
+        "1": 916
+      }
+    },
+    "l_wrist_z_joint": {
+      "negative_median": -0.16922381691649366,
+      "positive_median": 0.22156021475790053,
+      "coulomb_estimate": 0.1953920158371971,
+      "bias": 0.026168198920703434,
+      "samples": {
+        "-1": 299,
+        "1": 124
+      }
+    },
+    "r_shoulder_y_joint": {
+      "negative_median": -1.5658357877136453,
+      "positive_median": -0.7758071392661554,
+      "coulomb_estimate": 0.39501432422374494,
+      "bias": -1.1708214634899003,
+      "samples": {
+        "-1": 875,
+        "1": 922
+      }
+    },
+    "r_shoulder_x_joint": {
+      "negative_median": -2.3578340850876613,
+      "positive_median": 2.4585629633997677,
+      "coulomb_estimate": 2.4081985242437147,
+      "bias": 0.05036443915605315,
+      "samples": {
+        "-1": 354,
+        "1": 250
+      }
+    },
+    "r_shoulder_z_joint": {
+      "negative_median": -0.8077358996219368,
+      "positive_median": -0.375827332010497,
+      "coulomb_estimate": 0.2159542838057199,
+      "bias": -0.5917816158162169,
+      "samples": {
+        "-1": 493,
+        "1": 589
+      }
+    },
+    "r_elbow_y_joint": {
+      "negative_median": -2.2670001124666572,
+      "positive_median": 0.12893922445167272,
+      "coulomb_estimate": 1.197969668459165,
+      "bias": -1.0690304440074923,
+      "samples": {
+        "-1": 934,
+        "1": 934
+      }
+    },
+    "r_wrist_x_joint": {
+      "negative_median": -0.2095741872945052,
+      "positive_median": 0.2993535117837802,
+      "coulomb_estimate": 0.2544638495391427,
+      "bias": 0.044889662244637515,
+      "samples": {
+        "-1": 934,
+        "1": 851
+      }
+    },
+    "r_wrist_z_joint": {
+      "negative_median": -0.3852681242979493,
+      "positive_median": 0.2069813878575232,
+      "coulomb_estimate": 0.29612475607773625,
+      "bias": -0.08914336822021306,
+      "samples": {
+        "-1": 100,
+        "1": 74
+      }
+    }
+  }
+}

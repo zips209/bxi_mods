@@ -1,0 +1,48 @@
+root: /home/bxi/data
+task_text: ""
+queue_bytes: 2147483648
+batch_bytes: 16777216
+batch_delay_ms: 20
+frame_feedback_max_age_s: 0.1
+frame_command_clock: system
+frame_command_max_receive_delay_s: 0.5
+minimum_free_bytes: 10737418240
+split_bytes: 2147483648
+request_max_age_s: 1.0
+input_timeout_s: 1.0
+stream_timeout_s: 0.5
+gripper_timeout_s: 0.3
+wall_jump_tolerance_s: 1.0
+grippers: {left_bus: 5, right_bus: 6, can_id: 1, master_id: 17}
+topics:
+  color: {name: /hardware/head_depth_camera/color/image_raw, required: true}
+  depth: {name: /hardware/head_depth_camera/depth/image_rect_raw, required: true}
+  color_info: {name: /hardware/head_depth_camera/color/camera_info, required: true}
+  depth_info: {name: /hardware/head_depth_camera/depth/camera_info, required: true}
+  right_color: {name: /hardware/right_wrist_camera/color/image_raw, required: true}
+  right_depth: {name: /hardware/right_wrist_camera/depth/image_rect_raw, required: true}
+  right_color_info: {name: /hardware/right_wrist_camera/color/camera_info, required: true}
+  right_depth_info: {name: /hardware/right_wrist_camera/depth/camera_info, required: true}
+  left_color: {name: /hardware/left_wrist_camera/color/image_raw, required: true}
+  left_depth: {name: /hardware/left_wrist_camera/depth/image_rect_raw, required: true}
+  left_color_info: {name: /hardware/left_wrist_camera/color/camera_info, required: true}
+  left_depth_info: {name: /hardware/left_wrist_camera/depth/camera_info, required: true}
+  joints: {name: /hardware/actuator_states, required: true}
+  commands: {name: /hardware/actuators_cmds, required: true}
+  can_rx: {name: /canfd_packet/rx, required: true}
+  can_tx: {name: /canfd_packet/tx, required: true}
+  imu: {name: /hardware/imu_data, required: true}
+  controller: {name: /hardware/state_machine_info, required: true}
+
+
+
+# RGB/depth leave the bag; numeric messages and CameraInfo remain in bag/.
+video:
+  enabled: true
+  rgb_encoder: auto  # Try h264_qsv, fall back to libx264; actual encoder is recorded.
+  nominal_fps: 30    # PTS use actual receive times, never fabricate 30 Hz timestamps.
+  gop: 2
+  quality: 22
+  encoder_threads: 2
+  rgb_conversion: auto  # GPU VAAPI VPP -> shared QSV surfaces; CPU fallback on initialization failure.
+# Depth is always FFV1 gray16le, lossless; no depth quantization option.

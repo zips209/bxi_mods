@@ -1,0 +1,80 @@
+[
+  {
+    "friction": 0,
+    "initial_command_jump_rad": 0.0,
+    "tracking_rmse_rad": 0.0075315541485202735,
+    "peak_velocity_rad_s": 0.28288521741348954,
+    "acceleration_rms_rad_s2": 1.0887170554149344,
+    "peak_acceleration_rad_s2": 6.064022261887583,
+    "terminal_max_error_rad": 3.120990406468849e-05,
+    "terminal_max_speed_rad_s": 5.531395684758441e-06,
+    "peak_torque_Nm": 3.403418986333771,
+    "saturated_fraction": 0.0,
+    "joint_limit_excess_rad": 0.0
+  },
+  {
+    "friction": 0,
+    "initial_command_jump_rad": 0.0,
+    "tracking_rmse_rad": 0.007521356779567228,
+    "peak_velocity_rad_s": 0.2823308983897651,
+    "acceleration_rms_rad_s2": 1.0807808971953077,
+    "peak_acceleration_rad_s2": 6.013663615828217,
+    "terminal_max_error_rad": 1.468357252942809e-05,
+    "terminal_max_speed_rad_s": 0.0001253134705099453,
+    "peak_torque_Nm": 3.405593353548715,
+    "saturated_fraction": 0.0,
+    "joint_limit_excess_rad": 0.0
+  },
+  {
+    "friction": 0.2,
+    "initial_command_jump_rad": 0.0,
+    "tracking_rmse_rad": 0.012956259163497085,
+    "peak_velocity_rad_s": 0.28215149233885023,
+    "acceleration_rms_rad_s2": 1.0556550369891915,
+    "peak_acceleration_rad_s2": 6.732048398163246,
+    "terminal_max_error_rad": 0.005919861948143951,
+    "terminal_max_speed_rad_s": 0.002411085192486616,
+    "peak_torque_Nm": 3.5654971655959478,
+    "saturated_fraction": 0.0,
+    "joint_limit_excess_rad": 0.0
+  },
+  {
+    "friction": 0.2,
+    "initial_command_jump_rad": 0.0,
+    "tracking_rmse_rad": 0.012982812466098725,
+    "peak_velocity_rad_s": 0.2822921629863119,
+    "acceleration_rms_rad_s2": 1.0460958852713345,
+    "peak_acceleration_rad_s2": 6.693484729341986,
+    "terminal_max_error_rad": 0.00536732583538392,
+    "terminal_max_speed_rad_s": 0.0022011750311779796,
+    "peak_torque_Nm": 3.371034615368505,
+    "saturated_fraction": 0.0,
+    "joint_limit_excess_rad": 0.0
+  },
+  {
+    "friction": 0.6,
+    "initial_command_jump_rad": 0.0,
+    "tracking_rmse_rad": 0.02444869080466337,
+    "peak_velocity_rad_s": 0.28583168881327226,
+    "acceleration_rms_rad_s2": 0.7530571216590191,
+    "peak_acceleration_rad_s2": 5.8553136575857785,
+    "terminal_max_error_rad": 0.018904913936495238,
+    "terminal_max_speed_rad_s": 0.0077252787350132026,
+    "peak_torque_Nm": 3.8874958610104144,
+    "saturated_fraction": 0.0,
+    "joint_limit_excess_rad": 0.0
+  },
+  {
+    "friction": 0.6,
+    "initial_command_jump_rad": 0.0,
+    "tracking_rmse_rad": 0.024481451459805303,
+    "peak_velocity_rad_s": 0.2822471771847217,
+    "acceleration_rms_rad_s2": 0.737724690531067,
+    "peak_acceleration_rad_s2": 3.962376560623926,
+    "terminal_max_error_rad": 0.018460885242152954,
+    "terminal_max_speed_rad_s": 0.007560741338350033,
+    "peak_torque_Nm": 3.371034615368505,
+    "saturated_fraction": 0.0,
+    "joint_limit_excess_rad": 0.0
+  }
+]

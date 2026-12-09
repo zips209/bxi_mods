@@ -1,0 +1,63 @@
+{
+  "method": "Direct calls to unmodified ArmIkBridgeNode._start_reset and timer-driven _tick_reset / ResetTrajectory. No PICO packets or X presses. Existing controller consumes references; no direct motor publisher.",
+  "completed_roundtrips": 3,
+  "trajectory_duration_s_each_direction": 4,
+  "hold_s_after_each_leg": 2,
+  "normal_pose": "Saved ID1 normal arm positions; head returns to recorded normal head command. Same controller state throughout six legs; not the 0.8s normal-state transition.",
+  "production_changes": [],
+  "test_only_artifacts_directory": "/opt/bxi/mods/com.bxi.upper_body_clutch_teleop/validation/reset_diagnosis_20261109",
+  "final_robot_state": "com.bxi.basic_actions/normal (verified after test)",
+  "findings": {
+    "right_wrist_yaw_onset_delay_s": [
+      1.996216099999856,
+      2.6087453069999356
+    ],
+    "pose3_terminal_max_arm_error_rad": [
+      0.0659952163696289,
+      0.0679025650024414
+    ],
+    "normal_terminal_max_arm_error_rad": [
+      0.046242520213127136,
+      0.046623989939689636
+    ],
+    "arrival_confirmed_count": 0,
+    "required_arrival_tolerance_rad": 0.03,
+    "command_repeated_fraction_range": [
+      0.0446927374301676,
+      0.12222222222222222
+    ],
+    "largest_command_step_rad": 0.010588079690933228,
+    "ideal_max_20ms_step_rad": 0.005108607292175294,
+    "left_shoulder_stationary_evidence": {
+      "cycle": 1,
+      "target_id": 1,
+      "window_s_after_start": [
+        0.15,
+        0.7
+      ],
+      "position_range_rad": 0.0,
+      "effort_range_Nm": 1.9145239860534278,
+      "distinct_effort_values": 55
+    }
+  },
+  "interpretation": [
+    "Dominant observed behavior: low-speed stick-slip / directional deadband. Position remains constant while measured effort changes, then moves in bursts. Friction and gravity/load parameters have not been identified separately.",
+    "Two independent 50Hz stages repeat some commands and then skip ahead; sample-and-hold adds temporal unevenness.",
+    "Linear position trajectory has nonzero endpoint speed changes; motor desired velocity is always zero. These are secondary smoothness limitations, not a sufficient explanation for multi-second no-motion intervals."
+  ],
+  "validation": {
+    "pytest_passed": 40,
+    "offline_simulation_cases": 48,
+    "simulation_scope": "Fixed torso, synthetic uncalibrated friction, contacts disabled; no replacement for live tracking measurements"
+  },
+  "preliminary_runs": [
+    "Initial recorder callback signature unsupported by installed rclpy; stopped near trajectory start; artifact harness_callback_aborted*.",
+    "First direct trial stopped on test-only 0.5s state-telemetry watchdog; recorded feedback and command gaps stayed below 44ms. Test watchdog changed to 2s; production 0.2s feedback protections untouched."
+  ],
+  "source_sha256": {
+    "arm_pose.py": "09b093d7675ac5f0b3afdd3e6e8ce8a8ba76a943112e92c8a6e4ecbba66fcf15",
+    "arm_bridge.py": "a3c3873be9b4f8fc8e0e299668551b6bb39f0edc640e67a3e2707778792b9a8d",
+    "state.py": "ef42041f932c6d9fa66d83879af3531c2e718896d7f04e7c9f422e17533fe404",
+    "arm_poses.yaml": "b66de970fc033768135041d3e01c453e246b5754a070afef3ba5034bcedacfc7"
+  }
+}
